@@ -261,17 +261,6 @@
   }
   .v-imgs{display:grid;gap:12px;margin-top:22px}
   .v-imgs img{width:100%;border:1px solid var(--line-2)}
-  .v-foot{
-    margin-top:34px;padding-top:18px;border-top:1px dashed var(--line-2);
-    display:flex;justify-content:space-between;align-items:center;
-    font-size:11px;letter-spacing:2px;color:var(--ink-3);
-  }
-  .stamp{
-    width:52px;height:52px;border:2px solid var(--seal);border-radius:3px;
-    color:var(--seal);display:grid;place-items:center;
-    font-family:"Songti SC",serif;font-size:13px;letter-spacing:2px;
-    transform:rotate(-6deg);opacity:.85;
-  }
 
   /* ---------- 编辑器 ---------- */
   .field{margin-bottom:22px}
@@ -441,10 +430,6 @@
     </div>
     <div class="v-body" id="vBody"></div>
     <div class="v-imgs" id="vImgs"></div>
-    <div class="v-foot">
-      <span>星笺 · 私密</span>
-      <span class="stamp">亲启</span>
-    </div>
   </div>
 </div>
 
@@ -548,7 +533,7 @@
 
 <script>
 /* 版本号：每次部署更新，配合 v.txt 自动刷新缓存 */
-const BUILD = '2026-12-11-1';
+const BUILD = '2026-12-12-1';
 (async () => {
   try {
     const r = await fetch('v.txt?ts=' + Date.now(), { cache: 'no-store' });
