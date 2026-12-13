@@ -261,6 +261,7 @@
   }
   .v-imgs{display:grid;gap:12px;margin-top:22px}
   .v-imgs img{width:100%;border:1px solid var(--line-2)}
+  .v-foot{margin-top:28px;padding-top:26px;border-top:1px solid var(--line-2)}
 
   /* ---------- 编辑器 ---------- */
   .field{margin-bottom:22px}
@@ -430,6 +431,7 @@
     </div>
     <div class="v-body" id="vBody"></div>
     <div class="v-imgs" id="vImgs"></div>
+    <div class="v-foot"></div>
   </div>
 </div>
 
@@ -533,7 +535,7 @@
 
 <script>
 /* 版本号：每次部署更新，配合 v.txt 自动刷新缓存 */
-const BUILD = '2026-12-12-1';
+const BUILD = '2026-12-13-1';
 (async () => {
   try {
     const r = await fetch('v.txt?ts=' + Date.now(), { cache: 'no-store' });
