@@ -492,6 +492,13 @@
       </div>
       <div class="views-list" id="viewsList"></div>
     </div>
+    <div id="detailBlock" style="display:none">
+      <div style="margin-top:26px;display:flex;align-items:baseline;justify-content:space-between;font-size:11px;letter-spacing:3px;color:var(--ink-3)">
+        <span>对方的阅读明细</span>
+        <span id="detailCount" style="letter-spacing:1px;font-variant-numeric:tabular-nums"></span>
+      </div>
+      <div class="views-list" id="detailList"></div>
+    </div>
     <div id="logBlock" style="display:none">
       <div style="margin-top:24px;font-size:11px;letter-spacing:3px;color:var(--ink-3)">清空记录</div>
       <div class="views-list" id="logList"></div>
@@ -535,7 +542,7 @@
 
 <script>
 /* 版本号：每次部署更新，配合 v.txt 自动刷新缓存 */
-const BUILD = '2026-12-13-1';
+const BUILD = '2026-12-30-1';
 (async () => {
   try {
     const r = await fetch('v.txt?ts=' + Date.now(), { cache: 'no-store' });
@@ -605,13 +612,13 @@ function traceMeta(){
 async function traceStart(kind, noteId){
   if (DEMO || PEEK || role !== 'friend') return null;
   try {
-    const id = await rpc('trace_start', { p_kind: kind, p_note: noteId || null, ...traceMeta() });
+    const id = await rpc('trace_begin', { p_kind: kind, p_note: noteId || null, ...traceMeta() });
     return { id, ts: Date.now() };
   } catch(e){ return null; }
 }
 async function tracePing(t){
   if (!t || !t.id) return;
-  try { await rpc('trace_ping', { p_id: t.id, p_ms: Math.max(0, Date.now() - t.ts) }); } catch(e){}
+  try { await rpc('trace_end', { p_id: t.id, p_ms: Math.max(0, Date.now() - t.ts) }); } catch(e){}
 }
 
 function demoRead(k, d){ try { return JSON.parse(localStorage.getItem(k)) || d; } catch(e){ return d; } }
@@ -658,6 +665,7 @@ const backend = DEMO ? {
     demoWrite('fn_demo_events', ev);
   },
   async getEvents(){ if (role !== 'owner') throw new Error('forbidden'); return demoRead('fn_demo_events', []); },
+  async listDetail(){ return []; },
   async getBackground(){ return localStorage.getItem('fn_demo_bg') || null; },
   async setBackground(k, img){ localStorage.setItem('fn_demo_bg', img); },
   async clearBackground(){ localStorage.removeItem('fn_demo_bg'); },
@@ -676,6 +684,7 @@ const backend = DEMO ? {
   async deleteNote(k, id){ await rpc('delete_note', { k, p_id:id }); },
   async clearRecords(k, target){ await rpc('clear_records', { k, target }); },
   async getEvents(){ return await rpc('list_events', { k: ownerKey }); },
+  async listDetail(){ return await rpc('list_detail', { k: ownerKey }); },
   async getBackground(){ return await sb('rpc/get_background', { method:'POST', body:{} }); },
   async setBackground(k, image){ await rpc('set_background', { k, p_image: image }); },
   async clearBackground(k){ await rpc('clear_background', { k }); },
@@ -687,6 +696,21 @@ const backend = DEMO ? {
 /* ================= 工具 ================= */
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function uaLabel(ua){
+  const s = String(ua || '');
+  const os = /iPhone|iPad|iPod/.test(s) ? 'iOS'
+    : /Android/.test(s) ? 'Android'
+    : /Windows/.test(s) ? 'Windows'
+    : /Mac OS X|Macintosh/.test(s) ? 'macOS'
+    : /Linux/.test(s) ? 'Linux' : '';
+  const br = /MicroMessenger/.test(s) ? '微信'
+    : /Quark/.test(s) ? '夸克'
+    : /Edg\//.test(s) ? 'Edge'
+    : /Firefox\//.test(s) ? 'Firefox'
+    : /Chrome\//.test(s) ? 'Chrome'
+    : /Safari\//.test(s) ? 'Safari' : '';
+  return [os, br].filter(Boolean).join(' · ');
+}
 function toast(msg){
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2400);
@@ -990,7 +1014,7 @@ function syncTabs(){
   $('tabOwner').onclick = () => { statRole = 'owner'; syncTabs(); paintStats(); };
   $('tabFriend').onclick = () => { statRole = 'friend'; syncTabs(); paintStats(); };
   $('viewsBlock').style.display = role === 'owner' ? 'block' : 'none';
-  $('clearWrap').style.display = 'flex';
+  $('clearWrap').style.display = role === 'owner' ? 'flex' : 'none';
   $('clearMineBtn').textContent = role === 'owner' ? '清空我的记录' : '清空我的上线记录';
   $('clearOtherBtn').style.display = role === 'owner' ? '' : 'none';
   $('logBlock').style.display = role === 'owner' ? 'block' : 'none';
@@ -1026,6 +1050,25 @@ async function refreshStats(){
         : '<div style="color:var(--ink-3);font-size:13px">还没有清空记录</div>';
     } catch(e){
       $('logList').innerHTML = '';
+    }
+    try {
+      const rows = await backend.listDetail() || [];
+      const noteMap = {};
+      notes.forEach(n => noteMap[String(n.id)] = n.title);
+      const reads = rows.filter(r => r.kind === 'read');
+      $('detailBlock').style.display = 'block';
+      $('detailCount').textContent = reads.length + ' 次阅读';
+      $('detailList').innerHTML = rows.length
+        ? rows.slice(0, 30).map(r => {
+            const secs = Math.round((Number(r.ms) || 0) / 1000);
+            const dur = secs >= 60 ? `${Math.floor(secs/60)} 分 ${secs%60} 秒` : `${secs} 秒`;
+            const name = r.kind === 'read' ? (noteMap[String(r.note_id)] || '已删除的信笺') : '停在首页';
+            const env = [uaLabel(r.ua), r.tz, r.screen].filter(Boolean).join(' · ');
+            return `<div class="v"><span>${esc(name)}</span><span>${esc(fmt(r.started_at))}　${esc(dur)}<br><i style="font-style:normal;color:var(--ink-3);font-size:11px">${esc(env)}</i></span></div>`;
+          }).join('')
+        : '<div style="color:var(--ink-3);font-size:13px">还没有阅读明细</div>';
+    } catch(e){
+      $('detailBlock').style.display = 'none';
     }
   }
 }
